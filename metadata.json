@@ -1,0 +1,6 @@
+{
+  "name": "जल शुल्क प्रबंधन (Nal-Jal Fee Manager)",
+  "description": "नल-जल योजना का मासिक शुल्क संग्रह, बकाया प्रबंधन, खर्च नियंत्रण और रसीद जनरेशन ऐप।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

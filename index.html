@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>नल-जल शुल्क प्रबंधन प्रणाली (Nal-Jal Fee Manager)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Custom styling for print receipts -->
+    <style>
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #receipt-modal-content, #receipt-modal-content * {
+                visibility: visible;
+            }
+            #receipt-modal-content {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                border: none;
+                box-shadow: none;
+                padding: 0;
+                margin: 0;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <!-- Logo & Brand -->
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-blue-200">
+                        <i data-lucide="droplet" class="w-6 h-6 fill-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-extrabold text-slate-900 tracking-tight">नल-जल शुल्क प्रबंधन</h1>
+                        <p class="text-xs text-slate-500 font-medium">ग्राम पंचायत जल आपूर्ति व्यवस्था</p>
+                    </div>
+                </div>
+
+                <!-- Right Controls (Role Selector & Reset) -->
+                <div class="flex items-center space-x-3">
+                    <!-- Active Role Selector -->
+                    <div class="relative inline-block text-left">
+                        <div class="flex items-center space-x-2 bg-blue-50 border border-blue-100 rounded-full px-3 py-1.5">
+                            <span class="text-xs font-bold text-blue-600" id="current-role-badge">भूमिका: डिस्ट्रीब्यूटर (Admin)</span>
+                            <button onclick="toggleRole()" class="text-xs bg-blue-600 text-white font-bold px-2.5 py-1 rounded-full hover:bg-blue-700 transition flex items-center space-x-1">
+                                <i data-lucide="user-cog" class="w-3.5 h-3.5"></i>
+                                <span>बदलें</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Reset Data Button -->
+                    <button onclick="resetData()" class="text-slate-400 hover:text-red-500 p-2 rounded-full transition" title="डेटा रीसेट करें">
+                        <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- Real-Time Stats Dashboard Cards -->
+        <section class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <!-- Total Collection -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center space-x-4">
+                <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                    <i data-lucide="wallet" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">कुल प्राप्त शुल्क</p>
+                    <h3 class="text-2xl font-black text-emerald-600" id="stat-total-collected">₹0</h3>
+                    <p class="text-[10px] text-slate-400 font-medium">Total Collection</p>
+                </div>
+            </div>
+
+            <!-- Remaining Dues -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center space-x-4">
+                <div class="p-3 bg-amber-50 text-amber-600 rounded-xl">
+                    <i data-lucide="receipt" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">कुल बकाया</p>
+                    <h3 class="text-2xl font-black text-amber-600" id="stat-total-dues">₹0</h3>
+                    <p class="text-[10px] text-slate-400 font-medium">Pending Dues</p>
+                </div>
+            </div>
+
+            <!-- Total Expenses -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center space-x-4">
+                <div class="p-3 bg-rose-50 text-rose-600 rounded-xl">
+                    <i data-lucide="wrench" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">कुल खर्च</p>
+                    <h3 class="text-2xl font-black text-rose-600" id="stat-total-expenses">₹0</h3>
+                    <p class="text-[10px] text-slate-400 font-medium">Total Expenses</p>
+                </div>
+            </div>
+
+            <!-- Net Balance -->
+            <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center space-x-4">
+                <div class="p-3 bg-blue-50 text-blue-600 rounded-xl">
+                    <i data-lucide="scale" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">शुद्ध शेष राशि</p>
+                    <h3 class="text-2xl font-black text-blue-600" id="stat-net-balance">₹0</h3>
+                    <p class="text-[10px] text-slate-400 font-medium">Net Balance</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Dynamic Working Workspace (Two Columns) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Side: Consumers & Collection Module (Takes 2 Columns) -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Search & Filters Bar -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <!-- Search Box -->
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="absolute left-3.5 top-3.5 text-slate-400 w-5 h-5"></i>
+                            <input type="text" id="search-input" oninput="renderConsumers()" placeholder="उपभोक्ता नाम, मोबाइल नंबर या उपभोक्ता क्रमांक (e.g. NJ-1001) से खोजें..." class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+                        </div>
+                        <!-- New Consumer Action Button (Admin Only) -->
+                        <button id="add-consumer-btn" onclick="openAddConsumerModal()" class="bg-blue-600 text-white font-bold px-5 py-3 rounded-xl hover:bg-blue-700 transition flex items-center justify-center space-x-2">
+                            <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                            <span>नया हितग्राही</span>
+                        </button>
+                    </div>
+
+                    <!-- Filter Tabs -->
+                    <div class="flex border-b border-slate-100 pb-1 space-x-4">
+                        <button onclick="filterConsumers('ALL')" id="tab-all" class="text-sm font-bold pb-2 border-b-2 border-blue-600 text-blue-600 px-1 transition">सभी (All)</button>
+                        <button onclick="filterConsumers('PENDING')" id="tab-pending" class="text-sm font-semibold pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 px-1 transition">बकायादार (Pending)</button>
+                        <button onclick="filterConsumers('PAID')" id="tab-paid" class="text-sm font-semibold pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 px-1 transition">चुकता (Paid)</button>
+                    </div>
+                </div>
+
+                <!-- Consumers List Grid -->
+                <div class="space-y-4" id="consumers-list-container">
+                    <!-- Dynamic rendering in JS -->
+                </div>
+            </div>
+
+            <!-- Right Side: Side Utilities Panel (Expenses & Collect Shortcut) -->
+            <div class="space-y-6">
+                
+                <!-- Auto-Billing Status & Controller Card -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <h3 class="text-base font-extrabold text-slate-950 flex items-center justify-between">
+                        <span class="flex items-center space-x-2">
+                            <i data-lucide="calendar" class="w-5 h-5 text-blue-600"></i>
+                            <span>मासिक ऑटो-बिलिंग</span>
+                        </span>
+                        <span class="px-2 py-0.5 bg-emerald-50 text-emerald-600 rounded-full text-[10px] font-extrabold flex items-center space-x-1">
+                            <span class="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping"></span>
+                            <span>सक्रिय (Active)</span>
+                        </span>
+                    </h3>
+                    
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        यह सिस्टम प्रत्येक माह की 1 तारीख को (या पहली बार खोलने पर) सभी सक्रिय हितग्राहियों के खाते में उनका मासिक शुल्क बकाया के रूप में स्वतः जोड़ देता है।
+                    </p>
+
+                    <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 space-y-2 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-slate-400 font-semibold">सिस्टम दिनांक:</span>
+                            <span class="font-extrabold text-slate-700" id="billing-current-date">--</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400 font-semibold">अंतिम बिलिंग माह:</span>
+                            <span class="font-extrabold text-blue-600" id="billing-latest-month">--</span>
+                        </div>
+                    </div>
+
+                    <!-- Manual Test Trigger (Admin Only) -->
+                    <div id="billing-test-panel" class="pt-1">
+                        <button onclick="autoCheckAndGenerateMonthlyDues(true)" class="w-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center space-x-1.5 transition">
+                            <i data-lucide="forward" class="w-4 h-4"></i>
+                            <span>अगले माह का शुल्क जनरेट करें (टेस्ट हेतु)</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Quick Fee Collection Form -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                    <h3 class="text-base font-extrabold text-slate-950 flex items-center space-x-2">
+                        <i data-lucide="coins" class="w-5 h-5 text-blue-600"></i>
+                        <span>मासिक शुल्क संग्रह (Fee Collection)</span>
+                    </h3>
+
+                    <div class="space-y-3">
+                        <!-- Select Consumer Dropdown -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">हितग्राही चुनें (Select Consumer) *</label>
+                            <select id="collect-consumer-select" onchange="onCollectConsumerChange()" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                                <!-- Loaded dynamically -->
+                            </select>
+                        </div>
+
+                        <!-- Active Dues Banner -->
+                        <div id="collect-dues-banner" class="p-3 bg-amber-50 border border-amber-100 rounded-xl hidden flex justify-between items-center">
+                            <div>
+                                <p class="text-xs text-amber-800 font-bold">कुल बकाया शुल्क राशि</p>
+                                <p class="text-[10px] text-amber-600 font-medium" id="collect-dues-months-label">0 महीने का बकाया</p>
+                            </div>
+                            <span class="text-lg font-black text-amber-700" id="collect-dues-amount">₹0</span>
+                        </div>
+
+                        <!-- Amount to collect -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">प्राप्त राशि (Received Amount ₹) *</label>
+                            <input type="number" id="collect-amount-input" placeholder="0" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                        </div>
+
+                        <!-- Payment Method Toggle -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5">भुगतान प्रकार (Method)</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="setPaymentMethod('CASH')" id="pay-method-cash" class="py-2 px-3 border border-blue-600 bg-blue-50 text-blue-600 font-bold text-xs rounded-xl flex items-center justify-center space-x-1.5 transition">
+                                    <i data-lucide="banknote" class="w-4 h-4"></i>
+                                    <span>नकद (Cash)</span>
+                                </button>
+                                <button onclick="setPaymentMethod('UPI')" id="pay-method-upi" class="py-2 px-3 border border-slate-200 text-slate-600 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5 hover:bg-slate-50 transition">
+                                    <i data-lucide="qr-code" class="w-4 h-4"></i>
+                                    <span>क्यूआर / UPI</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Collector Name -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">संग्रहकर्ता (Collector Name)</label>
+                            <input type="text" id="collect-officer-input" value="कलेक्टर संतोष कुमार" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                        </div>
+
+                        <button onclick="submitFeeCollection()" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl hover:bg-emerald-700 transition flex items-center justify-center space-x-2 mt-2 shadow-lg shadow-emerald-100">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                            <span>शुल्क जमा करें व रसीद बनाएं</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Expense Management Module (Admin Only View Check) -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4" id="expense-card-panel">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-base font-extrabold text-slate-950 flex items-center space-x-2">
+                            <i data-lucide="wrench" class="w-5 h-5 text-rose-500"></i>
+                            <span>खर्च प्रबंधन (Maintenance)</span>
+                        </h3>
+                        <button onclick="openAddExpenseModal()" id="log-expense-btn" class="text-xs bg-rose-600 text-white font-bold px-2.5 py-1 rounded-lg hover:bg-rose-700 transition">
+                            + खर्च दर्ज करें
+                        </button>
+                    </div>
+
+                    <!-- Expenses History Mini Container -->
+                    <div class="space-y-3 max-h-[300px] overflow-y-auto pr-1" id="expenses-mini-list">
+                        <!-- Dynamic rendering -->
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- App Footer / Credits -->
+    <footer class="bg-white border-t border-slate-200 mt-12 py-6">
+        <div class="max-w-7xl mx-auto px-4 text-center space-y-2">
+            <p class="text-xs text-slate-500 font-bold">© 2026 नल-जल शुल्क प्रबंधन प्रणाली • सुरक्षित ऑफलाइन स्थानीय भंडारण</p>
+            <p class="text-[10px] text-slate-400">यह वेब संस्करण आपके कंप्यूटर (PC) पर पूरी तरह सुरक्षित ऑफलाइन कार्य करता है और डेटा को लोकल ब्राउज़र में सहेजता है।</p>
+        </div>
+    </footer>
+
+    <!-- ================== ALL MODALS & DIALOGS ================== -->
+
+    <!-- Modal 1: Add Consumer Modal -->
+    <div id="modal-add-consumer" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-100 space-y-4 transform transition-all duration-300">
+            <div class="flex justify-between items-center">
+                <h3 class="text-lg font-black text-slate-900">नया हितग्राही जोड़ें (Add Consumer)</h3>
+                <button onclick="closeAddConsumerModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">हितग्राही का पूरा नाम *</label>
+                    <input type="text" id="add-consumer-name" placeholder="उदा. रामेश्वर प्रजापति" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">मोबाइल नंबर *</label>
+                    <input type="tel" id="add-consumer-phone" placeholder="98XXXXXXXX" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">वार्ड क्र. / पता</label>
+                    <input type="text" id="add-consumer-ward" value="वार्ड क्र. 01" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">मासिक शुल्क राशि (₹) *</label>
+                    <input type="number" id="add-consumer-fee" value="50" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-2 pt-4">
+                <button onclick="closeAddConsumerModal()" class="px-4 py-2 text-sm font-semibold text-slate-500 hover:text-slate-700">रद्द करें</button>
+                <button onclick="submitAddConsumer()" class="bg-blue-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-blue-700 transition">सुरक्षित करें</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Add Expense Modal -->
+    <div id="modal-add-expense" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div class="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-100 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-lg font-black text-slate-900">नया खर्च दर्ज करें (Log Expense)</h3>
+                <button onclick="closeAddExpenseModal()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+            
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">खर्च की श्रेणी (Category) *</label>
+                    <select id="add-expense-category" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                        <option value="PIPE_REPAIR">पाइप मरम्मत (Pipe Repair)</option>
+                        <option value="ELECTRICITY_BILL">बिजली बिल (Electricity Bill)</option>
+                        <option value="MOTOR_MAINTENANCE">मोटर रख-रखाव (Motor Maintenance)</option>
+                        <option value="MISC">अन्य खर्च (Misc)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">खर्च का विवरण *</label>
+                    <input type="text" id="add-expense-title" placeholder="उदा. वार्ड 2 मुख्य पाइपलाइन लीकेज वेल्डिंग" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">खर्च राशि (₹) *</label>
+                    <input type="number" id="add-expense-amount" placeholder="0" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-500 mb-1">भुगतान किसको किया (Paid To)</label>
+                    <input type="text" id="add-expense-paidto" placeholder="उदा. राजू प्लंबर" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white">
+                </div>
+            </div>
+
+            <div class="flex justify-end space-x-2 pt-4">
+                <button onclick="closeAddExpenseModal()" class="px-4 py-2 text-sm font-semibold text-slate-500 hover:text-slate-700">रद्द करें</button>
+                <button onclick="submitAddExpense()" class="bg-rose-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-rose-700 transition">सुरक्षित करें</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 3: Digital Receipt Viewer Dialog with Canvas QR Code -->
+    <div id="modal-receipt" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+        <div id="receipt-modal-content" class="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border border-slate-100 space-y-6 relative max-h-[90vh] overflow-y-auto">
+            
+            <button onclick="closeReceiptModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 no-print">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+
+            <!-- Success badge -->
+            <div class="flex flex-col items-center text-center space-y-2">
+                <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center">
+                    <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+                </div>
+                <h3 class="text-md font-black text-slate-900">ग्राम पंचायत नल-जल योजना</h3>
+                <p class="text-xs text-slate-500 font-bold">सत्यापित डिजिटल रसीद</p>
+            </div>
+
+            <!-- Amount Showcase Banner -->
+            <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-4 text-center">
+                <p class="text-[10px] uppercase font-bold text-emerald-700 tracking-wider">प्राप्त राशि (Paid Amount)</p>
+                <h2 class="text-3xl font-black text-emerald-600" id="receipt-amount-display">₹50</h2>
+                <span class="inline-block mt-2 px-3 py-1 bg-emerald-600 text-white text-[10px] font-extrabold rounded-full" id="receipt-method-display">CASH</span>
+            </div>
+
+            <!-- Receipt Details Table -->
+            <div class="border border-slate-100 rounded-xl p-4 space-y-3.5 text-xs">
+                <div class="flex justify-between"><span class="text-slate-400 font-semibold">रसीद संख्या:</span> <span class="font-extrabold text-slate-800" id="receipt-no">NJ-REC-XXXX</span></div>
+                <hr class="border-slate-100">
+                <div class="flex justify-between"><span class="text-slate-400 font-semibold">उपभोक्ता क्र:</span> <span class="font-extrabold text-slate-800" id="receipt-consumer-no">NJ-1001</span></div>
+                <hr class="border-slate-100">
+                <div class="flex justify-between"><span class="text-slate-400 font-semibold">हितग्राही:</span> <span class="font-extrabold text-slate-800" id="receipt-name">रमेश शर्मा</span></div>
+                <hr class="border-slate-100">
+                <div class="flex justify-between"><span class="text-slate-400 font-semibold">भुगतान माह:</span> <span class="font-extrabold text-slate-800" id="receipt-months">अगस्त 2026</span></div>
+                <hr class="border-slate-100">
+                <div class="flex justify-between"><span class="text-slate-400 font-semibold">शेष बकाया राशि:</span> <span class="font-extrabold text-amber-600" id="receipt-dues">₹0</span></div>
+                <hr class="border-slate-100">
+                <div class="flex justify-between"><span class="text-slate-400 font-semibold">दिनांक / समय:</span> <span class="font-extrabold text-slate-800" id="receipt-date">08 Aug 2026</span></div>
+                <hr class="border-slate-100">
+                <div class="flex justify-between"><span class="text-slate-400 font-semibold">संग्रहकर्ता:</span> <span class="font-extrabold text-slate-800" id="receipt-collector">कलेक्टर संतोष</span></div>
+            </div>
+
+            <!-- Live SVG QR Code -->
+            <div class="flex flex-col items-center space-y-2">
+                <p class="text-[10px] text-slate-400 font-bold">सुरक्षित डिजिटल सत्यापन क्यूआर</p>
+                <div class="p-2 border border-slate-200 rounded-xl bg-white">
+                    <canvas id="receipt-qr-canvas" width="130" height="130"></canvas>
+                </div>
+            </div>
+
+            <!-- Print / Share buttons -->
+            <div class="grid grid-cols-2 gap-3 no-print">
+                <button onclick="window.print()" class="py-2.5 border border-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center justify-center space-x-2 hover:bg-slate-50 transition">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>प्रिंट रसीद</span>
+                </button>
+                <button onclick="shareReceipt()" class="py-2.5 bg-blue-600 text-white font-bold text-xs rounded-xl flex items-center justify-center space-x-2 hover:bg-blue-700 transition">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span>WhatsApp / शेयर</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ================== JAVASCRIPT & APP LOGIC ================== -->
+    <script>
+        // Global State & Sample Data Seeding
+        let consumers = [];
+        let payments = [];
+        let expenses = [];
+        let currentRole = 'ADMIN'; // ADMIN or COLLECTOR
+        let activeFilter = 'ALL';
+        let selectedPayMethod = 'CASH';
+
+        // --- Sleek Toast Notification System ---
+        function showToast(title, desc) {
+            let container = document.getElementById('toast-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toast-container';
+                container.className = 'fixed bottom-5 right-5 z-50 space-y-3 pointer-events-none max-w-sm w-full no-print';
+                document.body.appendChild(container);
+            }
+
+            const toast = document.createElement('div');
+            toast.className = 'bg-slate-900 text-white p-4 rounded-2xl shadow-xl border border-slate-800 flex items-start space-x-3 transition-all duration-300 transform translate-y-10 opacity-0 pointer-events-auto';
+            toast.innerHTML = `
+                <div class="p-1.5 bg-blue-600 rounded-xl text-white flex-shrink-0">
+                    <i data-lucide="bell" class="w-4 h-4"></i>
+                </div>
+                <div class="flex-1">
+                    <h4 class="text-xs font-black text-white">${title}</h4>
+                    <p class="text-[10px] text-slate-300 mt-1 font-semibold leading-relaxed">${desc}</p>
+                </div>
+                <button class="text-slate-400 hover:text-white flex-shrink-0" onclick="this.parentElement.remove()"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            // Animate in
+            setTimeout(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            }, 10);
+
+            // Auto dismiss after 6 seconds
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 6000);
+        }
+
+        // --- Auto-generate bills for any missing months up to the current date ---
+        function autoCheckAndGenerateMonthlyDues(forceNextMonth = false) {
+            let addedCount = 0;
+            let currentMonthKeys = [];
+            
+            const monthLabelsHindi = [
+                "जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", 
+                "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"
+            ];
+
+            if (forceNextMonth) {
+                // Find the latest month key currently in monthlyBills
+                let maxYear = 2026;
+                let maxMonth = 7; // August (0-indexed)
+                
+                if (monthlyBills.length > 0) {
+                    monthlyBills.forEach(b => {
+                        const parts = b.monthKey.split('-');
+                        const y = parseInt(parts[0]);
+                        const m = parseInt(parts[1]) - 1;
+                        if (y > maxYear || (y === maxYear && m > maxMonth)) {
+                            maxYear = y;
+                            maxMonth = m;
+                        }
+                    });
+                }
+                
+                // Advance by 1 month
+                maxMonth++;
+                if (maxMonth > 11) {
+                    maxMonth = 0;
+                    maxYear++;
+                }
+                
+                const nextMonthKey = `${maxYear}-${String(maxMonth + 1).padStart(2, '0')}`;
+                const nextMonthLabel = `${monthLabelsHindi[maxMonth]} ${maxYear}`;
+                currentMonthKeys.push({ key: nextMonthKey, label: nextMonthLabel });
+            } else {
+                // Standard automatic check from May 2026 up to today
+                const startDate = new Date(2026, 4, 1); // May 1, 2026 (4 = May)
+                const today = new Date();
+                let tempDate = new Date(startDate);
+                
+                while (tempDate <= today) {
+                    const y = tempDate.getFullYear();
+                    const m = tempDate.getMonth();
+                    const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+                    const label = `${monthLabelsHindi[m]} ${y}`;
+                    
+                    currentMonthKeys.push({ key: key, label: label });
+                    tempDate.setMonth(tempDate.getMonth() + 1);
+                }
+            }
+
+            // For each consumer and each month, ensure a bill exists
+            consumers.forEach(consumer => {
+                currentMonthKeys.forEach(m => {
+                    const exists = monthlyBills.some(b => b.beneficiaryId === consumer.id && b.monthKey === m.key);
+                    if (!exists) {
+                        monthlyBills.push({
+                            id: Date.now() + Math.floor(Math.random() * 1000000),
+                            beneficiaryId: consumer.id,
+                            monthKey: m.key,
+                            monthLabel: m.label,
+                            amount: consumer.monthlyFee,
+                            isPaid: false
+                        });
+                        addedCount++;
+                    }
+                });
+            });
+
+            if (addedCount > 0) {
+                saveToLocalStorage();
+                refreshUI();
+                
+                const lastMonthName = currentMonthKeys[currentMonthKeys.length - 1].label;
+                showToast(
+                    `ऑटो-बिलिंग अपडेट`, 
+                    `सिस्टम द्वारा ${lastMonthName} के लिए सभी सक्रिय हितग्राहियों के खाते में कुल ${addedCount} शुल्क रिकॉर्ड (बकाया के रूप में) स्वतः जोड़े गए!`
+                );
+            } else if (forceNextMonth) {
+                showToast(`पहले से जनरेटेड`, `सभी हितग्राहियों के लिए ${currentMonthKeys[0].label} का शुल्क पहले से ही जनरेट किया जा चुका है!`);
+            }
+        }
+
+        // Sample seeding database on initial open
+        const initialConsumers = [
+            { id: 1, consumerNumber: "NJ-1001", name: "रमेश शर्मा", mobileNumber: "9876543210", wardOrAddress: "वार्ड क्र. 01, नया टोला", monthlyFee: 50.0 },
+            { id: 2, consumerNumber: "NJ-1002", name: "अनिता देवी", mobileNumber: "9123456789", wardOrAddress: "वार्ड क्र. 02, मंदिर चौक", monthlyFee: 50.0 },
+            { id: 3, consumerNumber: "NJ-1003", name: "सुरेश पटेल", mobileNumber: "9988776655", wardOrAddress: "वार्ड क्र. 01, मुख्य मार्ग", monthlyFee: 50.0 },
+            { id: 4, consumerNumber: "NJ-1004", name: "कविता सिंह", mobileNumber: "9811223344", wardOrAddress: "वार्ड क्र. 03, स्कूल के पास", monthlyFee: 50.0 },
+            { id: 5, consumerNumber: "NJ-1005", name: "राजेश यादव", mobileNumber: "9765432109", wardOrAddress: "वार्ड क्र. 02, नदी पार", monthlyFee: 50.0 },
+            { id: 6, consumerNumber: "NJ-1006", name: "संतोष प्रजापति", mobileNumber: "9654321098", wardOrAddress: "वार्ड क्र. 04, बाजार टोला", monthlyFee: 50.0 }
+        ];
+
+        const monthsList = [
+            { key: "2026-05", label: "मई 2026" },
+            { key: "2026-06", label: "जून 2026" },
+            { key: "2026-07", label: "जुलाई 2026" },
+            { key: "2026-08", label: "अगस्त 2026" }
+        ];
+
+        // Seed initial monthly bill mappings (who has paid which months)
+        let monthlyBills = []; 
+
+        function initializeData() {
+            if (!localStorage.getItem('nj_consumers')) {
+                // First time setup - seed dummy database
+                consumers = [...initialConsumers];
+                
+                // Set Ramesh (NJ-1001) as paid May, June; outstanding July, Aug
+                monthlyBills.push({ id: 1, beneficiaryId: 1, monthKey: "2026-05", monthLabel: "मई 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 2, beneficiaryId: 1, monthKey: "2026-06", monthLabel: "जून 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 3, beneficiaryId: 1, monthKey: "2026-07", monthLabel: "जुलाई 2026", amount: 50, isPaid: false });
+                monthlyBills.push({ id: 4, beneficiaryId: 1, monthKey: "2026-08", monthLabel: "अगस्त 2026", amount: 50, isPaid: false });
+
+                // Anita (NJ-1002) - completely paid up
+                monthlyBills.push({ id: 5, beneficiaryId: 2, monthKey: "2026-05", monthLabel: "मई 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 6, beneficiaryId: 2, monthKey: "2026-06", monthLabel: "जून 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 7, beneficiaryId: 2, monthKey: "2026-07", monthLabel: "जुलाई 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 8, beneficiaryId: 2, monthKey: "2026-08", monthLabel: "अगस्त 2026", amount: 50, isPaid: true });
+
+                // Suresh (NJ-1003) - all 4 months pending (₹200)
+                monthlyBills.push({ id: 9, beneficiaryId: 3, monthKey: "2026-05", monthLabel: "मई 2026", amount: 50, isPaid: false });
+                monthlyBills.push({ id: 10, beneficiaryId: 3, monthKey: "2026-06", monthLabel: "जून 2026", amount: 50, isPaid: false });
+                monthlyBills.push({ id: 11, beneficiaryId: 3, monthKey: "2026-07", monthLabel: "जुलाई 2026", amount: 50, isPaid: false });
+                monthlyBills.push({ id: 12, beneficiaryId: 3, monthKey: "2026-08", monthLabel: "अगस्त 2026", amount: 50, isPaid: false });
+
+                // Kavita (NJ-1004) - August pending (₹50)
+                monthlyBills.push({ id: 13, beneficiaryId: 4, monthKey: "2026-05", monthLabel: "मई 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 14, beneficiaryId: 4, monthKey: "2026-06", monthLabel: "जून 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 15, beneficiaryId: 4, monthKey: "2026-07", monthLabel: "जुलाई 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 16, beneficiaryId: 4, monthKey: "2026-08", monthLabel: "अगस्त 2026", amount: 50, isPaid: false });
+
+                // Rajesh (NJ-1005) - July, Aug pending (₹100)
+                monthlyBills.push({ id: 17, beneficiaryId: 5, monthKey: "2026-05", monthLabel: "मई 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 18, beneficiaryId: 5, monthKey: "2026-06", monthLabel: "जून 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 19, beneficiaryId: 5, monthKey: "2026-07", monthLabel: "जुलाई 2026", amount: 50, isPaid: false });
+                monthlyBills.push({ id: 20, beneficiaryId: 5, monthKey: "2026-08", monthLabel: "अगस्त 2026", amount: 50, isPaid: false });
+
+                // Santosh (NJ-1006) - paid
+                monthlyBills.push({ id: 21, beneficiaryId: 6, monthKey: "2026-05", monthLabel: "मई 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 22, beneficiaryId: 6, monthKey: "2026-06", monthLabel: "जून 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 23, beneficiaryId: 6, monthKey: "2026-07", monthLabel: "जुलाई 2026", amount: 50, isPaid: true });
+                monthlyBills.push({ id: 24, beneficiaryId: 6, monthKey: "2026-08", monthLabel: "अगस्त 2026", amount: 50, isPaid: true });
+
+                // Seed some initial payments history
+                payments.push({
+                    id: 101,
+                    receiptNumber: "NJ-REC-20260801-101",
+                    beneficiaryId: 1,
+                    beneficiaryName: "रमेश शर्मा",
+                    consumerNumber: "NJ-1001",
+                    amountPaid: 100,
+                    monthsPaidCount: 2,
+                    coveredMonthsText: "मई 2026, जून 2026",
+                    paymentDate: Date.now() - 30 * 86400000,
+                    paymentMethod: "CASH",
+                    collectorName: "कलेक्टर संतोष कुमार"
+                });
+
+                payments.push({
+                    id: 102,
+                    receiptNumber: "NJ-REC-20260805-102",
+                    beneficiaryId: 2,
+                    beneficiaryName: "अनिता देवी",
+                    consumerNumber: "NJ-1002",
+                    amountPaid: 200,
+                    monthsPaidCount: 4,
+                    coveredMonthsText: "मई 2026 - अगस्त 2026",
+                    paymentDate: Date.now() - 5 * 86400000,
+                    paymentMethod: "UPI",
+                    collectorName: "कलेक्टर संतोष कुमार"
+                });
+
+                // Seed some initial maintenance expenses
+                expenses.push({
+                    id: 1,
+                    category: "PIPE_REPAIR",
+                    categoryLabel: "पाइप मरम्मत",
+                    title: "वार्ड 2 मुख्य लीकेज पाइप मरम्मत व प्लंबिंग सामान",
+                    amount: 450.0,
+                    expenseDate: Date.now() - 12 * 86400000,
+                    paidTo: "राजू हार्डवेयर व प्लंबिंग"
+                });
+
+                expenses.push({
+                    id: 2,
+                    category: "ELECTRICITY_BILL",
+                    categoryLabel: "बिजली बिल",
+                    title: "वाटर पंप मोटर बिजली बिल (जुलाई माह)",
+                    amount: 820.0,
+                    expenseDate: Date.now() - 7 * 86400000,
+                    paidTo: "राज्य विद्युत वितरण कंपनी"
+                });
+
+                saveToLocalStorage();
+            } else {
+                loadFromLocalStorage();
+            }
+
+            // Run automatic monthly billing checks immediately on load
+            autoCheckAndGenerateMonthlyDues(false);
+
+            refreshUI();
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('nj_consumers', JSON.stringify(consumers));
+            localStorage.setItem('nj_payments', JSON.stringify(payments));
+            localStorage.setItem('nj_expenses', JSON.stringify(expenses));
+            localStorage.setItem('nj_bills', JSON.stringify(monthlyBills));
+        }
+
+        function loadFromLocalStorage() {
+            consumers = JSON.parse(localStorage.getItem('nj_consumers'));
+            payments = JSON.parse(localStorage.getItem('nj_payments'));
+            expenses = JSON.parse(localStorage.getItem('nj_expenses'));
+            monthlyBills = JSON.parse(localStorage.getItem('nj_bills'));
+        }
+
+        function resetData() {
+            if (confirm("क्या आप सचमुच सारा डेटा रीसेट करके डिफ़ॉल्ट डेटा लोड करना चाहते हैं?")) {
+                localStorage.clear();
+                initializeData();
+                alert("डेटा सफलतापूर्वक रीसेट कर दिया गया!");
+            }
+        }
+
+        // --- Role Switcher ---
+        function toggleRole() {
+            if (currentRole === 'ADMIN') {
+                currentRole = 'COLLECTOR';
+                alert("रोल बदला गया: 'कलेक्टर/रिटेलर' (केवल शुल्क संग्रह और रसीद देने का अधिकार, संशोधन वर्जित)");
+            } else {
+                currentRole = 'ADMIN';
+                alert("रोल बदला गया: 'डिस्ट्रीब्यूटर (Admin)' (पूर्ण प्रशासनिक नियंत्रण)");
+            }
+            refreshUI();
+        }
+
+        // --- Financial Computations ---
+        function getDuesForBeneficiary(id) {
+            const unpaid = monthlyBills.filter(b => b.beneficiaryId === id && !b.isPaid);
+            const totalDues = unpaid.reduce((sum, item) => sum + item.amount, 0);
+            return {
+                amount: totalDues,
+                count: unpaid.length,
+                unpaid: unpaid
+            };
+        }
+
+        function refreshFinancialStats() {
+            // Real-Time dashboard syncing
+            const totalCollected = payments.reduce((sum, item) => sum + item.amountPaid, 0);
+            
+            // Total unpaid dues in the entire village
+            const totalPendingDues = monthlyBills.filter(b => !b.isPaid).reduce((sum, item) => sum + item.amount, 0);
+            
+            // Total Expenses
+            const totalExpenses = expenses.reduce((sum, item) => sum + item.amount, 0);
+
+            // Net balance
+            const netBalance = totalCollected - totalExpenses;
+
+            document.getElementById('stat-total-collected').innerText = `₹${totalCollected}`;
+            document.getElementById('stat-total-dues').innerText = `₹${totalPendingDues}`;
+            document.getElementById('stat-total-expenses').innerText = `₹${totalExpenses}`;
+            document.getElementById('stat-net-balance').innerText = `₹${netBalance}`;
+        }
+
+        // --- Render Consumers Grid ---
+        function renderConsumers() {
+            const searchVal = document.getElementById('search-input').value.trim().toLowerCase();
+            const container = document.getElementById('consumers-list-container');
+            container.innerHTML = '';
+
+            const filteredList = consumers.filter(b => {
+                const searchMatch = b.name.toLowerCase().includes(searchVal) || 
+                                    b.mobileNumber.includes(searchVal) || 
+                                    b.consumerNumber.toLowerCase().includes(searchVal) ||
+                                    b.wardOrAddress.toLowerCase().includes(searchVal);
+                
+                const dueStatus = getDuesForBeneficiary(b.id);
+                if (activeFilter === 'PENDING') {
+                    return searchMatch && dueStatus.amount > 0;
+                } else if (activeFilter === 'PAID') {
+                    return searchMatch && dueStatus.amount === 0;
+                }
+                return searchMatch;
+            });
+
+            if (filteredList.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white p-8 text-center text-slate-400 font-bold rounded-2xl border border-slate-100">
+                        कोई हितग्राही रिकॉर्ड नहीं मिला।
+                    </div>
+                `;
+                return;
+            }
+
+            filteredList.forEach(b => {
+                const dues = getDuesForBeneficiary(b.id);
+                const hasDues = dues.amount > 0;
+
+                const pendingSinceText = hasDues ? dues.unpaid[0].monthLabel : "कोई बकाया नहीं";
+
+                // Generate Card
+                const card = document.createElement('div');
+                card.className = "bg-white p-6 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition flex flex-col md:flex-row justify-between items-start md:items-center gap-4";
+                card.innerHTML = `
+                    <div class="space-y-2">
+                        <div class="flex items-center space-x-3">
+                            <h4 class="text-base font-black text-slate-900">${b.name}</h4>
+                            <span class="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-full text-[10px] font-extrabold">${b.consumerNumber}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400 font-semibold">
+                            <span class="flex items-center space-x-1"><i data-lucide="phone" class="w-3.5 h-3.5"></i> <span>${b.mobileNumber}</span></span>
+                            <span class="flex items-center space-x-1"><i data-lucide="home" class="w-3.5 h-3.5"></i> <span>${b.wardOrAddress}</span></span>
+                        </div>
+                        ${hasDues ? `
+                            <p class="text-xs text-rose-500 font-bold">बकाया अवधि: ${dues.count} माह (${pendingSinceText} से लंबित)</p>
+                        ` : `
+                            <p class="text-xs text-emerald-600 font-bold">सभी मासिक शुल्क चुकता हैं।</p>
+                        `}
+                    </div>
+
+                    <div class="flex items-center space-x-4 w-full md:w-auto justify-between md:justify-end">
+                        <div class="text-right">
+                            <p class="text-[10px] text-slate-400 font-bold">मासिक शुल्क: ₹${b.monthlyFee}/माह</p>
+                            <span class="px-3 py-1 rounded-full text-xs font-black inline-block ${hasDues ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}">
+                                ${hasDues ? `${dues.count} माह बकाया (₹${dues.amount})` : 'चुकता (Paid)'}
+                            </span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            ${hasDues ? `
+                                <button onclick="quickCollectFee(${b.id})" class="bg-blue-600 text-white text-xs font-black px-4 py-2 rounded-xl hover:bg-blue-700 transition flex items-center space-x-1">
+                                    <i data-lucide="coins" class="w-3.5 h-3.5"></i>
+                                    <span>शुल्क लें</span>
+                                </button>
+                            ` : ''}
+                            <button onclick="viewConsumerHistory(${b.id})" class="border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold px-3 py-2 rounded-xl transition flex items-center space-x-1">
+                                <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                                <span>इतिहास</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        // --- Filter Tabs Selector ---
+        function filterConsumers(tab) {
+            activeFilter = tab;
+            ['tab-all', 'tab-pending', 'tab-paid'].forEach(t => {
+                document.getElementById(t).className = "text-sm font-semibold pb-2 border-b-2 border-transparent text-slate-400 hover:text-slate-600 px-1 transition";
+            });
+
+            const activeTabId = `tab-${tab.toLowerCase()}`;
+            document.getElementById(activeTabId).className = "text-sm font-bold pb-2 border-b-2 border-blue-600 text-blue-600 px-1 transition";
+
+            renderConsumers();
+        }
+
+        // --- Load Fee Dropdowns ---
+        function populateCollectionDropdown() {
+            const select = document.getElementById('collect-consumer-select');
+            select.innerHTML = '<option value="">-- हितग्राही चुनें --</option>';
+
+            consumers.forEach(b => {
+                const dues = getDuesForBeneficiary(b.id);
+                const option = document.createElement('option');
+                option.value = b.id;
+                option.innerText = `${b.name} (${b.consumerNumber}) ${dues.amount > 0 ? `• ₹${dues.amount} बकाया` : '• चुकता'}`;
+                select.appendChild(option);
+            });
+        }
+
+        function onCollectConsumerChange() {
+            const id = parseInt(document.getElementById('collect-consumer-select').value);
+            const banner = document.getElementById('collect-dues-banner');
+            const inputAmount = document.getElementById('collect-amount-input');
+
+            if (!id) {
+                banner.classList.add('hidden');
+                inputAmount.value = '';
+                return;
+            }
+
+            const dues = getDuesForBeneficiary(id);
+            if (dues.amount > 0) {
+                banner.classList.remove('hidden');
+                document.getElementById('collect-dues-months-label').innerText = `${dues.count} महीने का बकाया`;
+                document.getElementById('collect-dues-amount').innerText = `₹${dues.amount}`;
+                inputAmount.value = dues.amount;
+            } else {
+                banner.classList.add('hidden');
+                inputAmount.value = '0';
+            }
+        }
+
+        function quickCollectFee(id) {
+            document.getElementById('collect-consumer-select').value = id;
+            onCollectConsumerChange();
+            document.getElementById('collect-consumer-select').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // --- Submit Collection ---
+        function submitFeeCollection() {
+            const id = parseInt(document.getElementById('collect-consumer-select').value);
+            const amountToPay = parseFloat(document.getElementById('collect-amount-input').value);
+            const collector = document.getElementById('collect-officer-input').value.trim();
+
+            if (!id) {
+                alert("कृपया पहले किसी हितग्राही को चुनें!");
+                return;
+            }
+
+            if (isNaN(amountToPay) || amountToPay <= 0) {
+                alert("कृपया वैध संग्रह राशि दर्ज करें!");
+                return;
+            }
+
+            const c = consumers.find(item => item.id === id);
+            const dues = getDuesForBeneficiary(id);
+
+            if (dues.amount === 0) {
+                alert("इस हितग्राही का कोई बकाया नहीं है!");
+                return;
+            }
+
+            // Pay off outstanding bills sequentially
+            let remaining = amountToPay;
+            const paidMonths = [];
+            const updatedBills = [...monthlyBills];
+
+            for (let bill of updatedBills) {
+                if (bill.beneficiaryId === id && !bill.isPaid) {
+                    if (remaining >= bill.amount) {
+                        remaining -= bill.amount;
+                        bill.isPaid = true;
+                        paidMonths.push(bill.monthLabel);
+                    } else {
+                        // Partial payment (simplification: counts as paid or partially updated)
+                        bill.isPaid = true; // For simple single-page web app, clear it out
+                        paidMonths.push(`${bill.monthLabel} (आंशिक)`);
+                        remaining = 0;
+                    }
+                }
+                if (remaining <= 0) break;
+            }
+
+            monthlyBills = updatedBills;
+
+            // Generate receipt object
+            const dateStr = new Date().toISOString().slice(0,10).replace(/-/g,"");
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            const recNo = `NJ-REC-${dateStr}-${rand}`;
+
+            const newPayment = {
+                id: Date.now(),
+                receiptNumber: recNo,
+                beneficiaryId: c.id,
+                beneficiaryName: c.name,
+                consumerNumber: c.consumerNumber,
+                amountPaid: amountToPay,
+                monthsPaidCount: paidMonths.length,
+                coveredMonthsText: paidMonths.join(", "),
+                paymentDate: Date.now(),
+                paymentMethod: selectedPayMethod,
+                collectorName: collector || "कलेक्टर संतोष"
+            };
+
+            payments.unshift(newPayment);
+            saveToLocalStorage();
+            refreshUI();
+
+            // Open Digital Receipt
+            showReceipt(newPayment);
+        }
+
+        function setPaymentMethod(method) {
+            selectedPayMethod = method;
+            const cashBtn = document.getElementById('pay-method-cash');
+            const upiBtn = document.getElementById('pay-method-upi');
+
+            if (method === 'CASH') {
+                cashBtn.className = "py-2 px-3 border border-blue-600 bg-blue-50 text-blue-600 font-bold text-xs rounded-xl flex items-center justify-center space-x-1.5 transition";
+                upiBtn.className = "py-2 px-3 border border-slate-200 text-slate-600 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5 hover:bg-slate-50 transition";
+            } else {
+                upiBtn.className = "py-2 px-3 border border-blue-600 bg-blue-50 text-blue-600 font-bold text-xs rounded-xl flex items-center justify-center space-x-1.5 transition";
+                cashBtn.className = "py-2 px-3 border border-slate-200 text-slate-600 font-semibold text-xs rounded-xl flex items-center justify-center space-x-1.5 hover:bg-slate-50 transition";
+            }
+        }
+
+        // --- Render Mini Expenses ---
+        function renderExpenses() {
+            const container = document.getElementById('expenses-mini-list');
+            container.innerHTML = '';
+
+            if (expenses.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-slate-400 py-6 text-xs font-bold">
+                        कोई खर्च विवरण नहीं दर्ज है।
+                    </div>
+                `;
+                return;
+            }
+
+            expenses.forEach(e => {
+                const date = new Date(e.expenseDate).toLocaleDateString('hi-IN', { day: '2-digit', month: 'short' });
+                const div = document.createElement('div');
+                div.className = "flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-100";
+                div.innerHTML = `
+                    <div>
+                        <span class="text-[9px] font-black uppercase text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded">${e.categoryLabel}</span>
+                        <h5 class="text-xs font-bold text-slate-900 mt-1">${e.title}</h5>
+                        <p class="text-[9px] text-slate-400">दिनांक: ${date} • भुगतान: ${e.paidTo || 'संबंधित'}</p>
+                    </div>
+                    <span class="text-xs font-black text-rose-600">-₹${e.amount}</span>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // --- Digital Receipt Visual Generation & QR Drawing ---
+        function drawMockQR(canvasId, text) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const size = canvas.width;
+            ctx.clearRect(0, 0, size, size);
+
+            // Simple pseudo-random QR pattern matching our Android Custom QR Canvas
+            const gridSize = 21;
+            const cell = size / gridSize;
+
+            // Draw finders
+            function drawFinder(x, y) {
+                ctx.fillStyle = "#000000";
+                ctx.fillRect(x*cell, y*cell, 7*cell, 7*cell);
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect((x+1)*cell, (y+1)*cell, 5*cell, 5*cell);
+                ctx.fillStyle = "#000000";
+                ctx.fillRect((x+2)*cell, (y+2)*cell, 3*cell, 3*cell);
+            }
+
+            drawFinder(0, 0);
+            drawFinder(gridSize-7, 0);
+            drawFinder(0, gridSize-7);
+
+            // Draw pseudo-random data
+            let hash = 0;
+            for (let i = 0; i < text.length; i++) {
+                hash = text.charCodeAt(i) + ((hash << 5) - hash);
+            }
+
+            ctx.fillStyle = "#000000";
+            for (let r = 0; r < gridSize; r++) {
+                for (let c = 0; c < gridSize; c++) {
+                    // Skip finder patterns
+                    if ((r < 8 && c < 8) || (r < 8 && c >= gridSize-8) || (r >= gridSize-8 && c < 8)) {
+                        continue;
+                    }
+                    const cellVal = Math.abs(Math.sin(hash + r*17 + c*13));
+                    if (cellVal > 0.45) {
+                        ctx.fillRect(c*cell, r*cell, cell, cell);
+                    }
+                }
+            }
+        }
+
+        function showReceipt(pay) {
+            const dateStr = new Date(pay.paymentDate).toLocaleDateString('hi-IN', {
+                day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+
+            document.getElementById('receipt-amount-display').innerText = `₹${pay.amountPaid}`;
+            document.getElementById('receipt-method-display').innerText = `माध्यम: ${pay.paymentMethod === 'CASH' ? 'नकद (Cash)' : 'UPI'}`;
+            document.getElementById('receipt-no').innerText = pay.receiptNumber;
+            document.getElementById('receipt-consumer-no').innerText = pay.consumerNumber;
+            document.getElementById('receipt-name').innerText = pay.beneficiaryName;
+            document.getElementById('receipt-months').innerText = pay.coveredMonthsText || "अग्रिम शुल्क";
+            
+            const remainingDues = getDuesForBeneficiary(pay.beneficiaryId).amount;
+            document.getElementById('receipt-dues').innerText = `₹${remainingDues}`;
+            document.getElementById('receipt-date').innerText = dateStr;
+            document.getElementById('receipt-collector').innerText = pay.collectorName;
+
+            // Render matching verified QR on Canvas
+            const qrData = `NALJAL:${pay.receiptNumber}:${pay.consumerNumber}:${pay.amountPaid}`;
+            drawMockQR('receipt-qr-canvas', qrData);
+
+            // Show Modal
+            document.getElementById('modal-receipt').classList.remove('hidden');
+            document.getElementById('modal-receipt').classList.add('flex');
+        }
+
+        function closeReceiptModal() {
+            document.getElementById('modal-receipt').classList.add('hidden');
+            document.getElementById('modal-receipt').classList.remove('flex');
+        }
+
+        function shareReceipt() {
+            const shareText = `🚰 *ग्राम पंचायत नल-जल योजना डिजिटल रसीद*\n` +
+                              `-------------------------------\n` +
+                              `📄 *रसीद क्र:* ${document.getElementById('receipt-no').innerText}\n` +
+                              `👤 *हितग्राही:* ${document.getElementById('receipt-name').innerText} (${document.getElementById('receipt-consumer-no').innerText})\n` +
+                              `💰 *प्राप्त राशि:* ${document.getElementById('receipt-amount-display').innerText}\n` +
+                              `📅 *भुगतान अवधि:* ${document.getElementById('receipt-months').innerText}\n` +
+                              `💳 *शेष बकाया:* ${document.getElementById('receipt-dues').innerText}\n` +
+                              `✍️ *संग्रहकर्ता:* ${document.getElementById('receipt-collector').innerText}\n` +
+                              `-------------------------------\n` +
+                              `✅ धन्यवाद! स्वच्छ जल-स्वच्छ कल।`;
+
+            const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
+            window.open(url, '_blank');
+        }
+
+        // --- History Modal helper ---
+        function viewConsumerHistory(id) {
+            const b = consumers.find(item => item.id === id);
+            const history = payments.filter(p => p.beneficiaryId === id);
+
+            if (history.length === 0) {
+                alert(`हितग्राही ${b.name} का कोई पिछला डिजिटल भुगतान रिकॉर्ड नहीं है।`);
+            } else {
+                // Instantly open the latest digital receipt
+                showReceipt(history[0]);
+            }
+        }
+
+        // --- Open/Close Consumer Admin Modal ---
+        function openAddConsumerModal() {
+            if (currentRole !== 'ADMIN') {
+                alert("वर्जित! केवल डिस्ट्रीब्यूटर (Admin) नए हितग्राही जोड़ सकते हैं।");
+                return;
+            }
+            document.getElementById('modal-add-consumer').classList.remove('hidden');
+            document.getElementById('modal-add-consumer').classList.add('flex');
+        }
+
+        function closeAddConsumerModal() {
+            document.getElementById('modal-add-consumer').classList.add('hidden');
+            document.getElementById('modal-add-consumer').classList.remove('flex');
+        }
+
+        function submitAddConsumer() {
+            const name = document.getElementById('add-consumer-name').value.trim();
+            const phone = document.getElementById('add-consumer-phone').value.trim();
+            const ward = document.getElementById('add-consumer-ward').value.trim();
+            const fee = parseFloat(document.getElementById('add-consumer-fee').value);
+
+            if (!name || !phone || isNaN(fee)) {
+                alert("कृपया हितग्राही का नाम, सही मोबाइल नंबर और शुल्क दर्ज करें!");
+                return;
+            }
+
+            const newId = consumers.length > 0 ? Math.max(...consumers.map(b => b.id)) + 1 : 1;
+            const consumerNo = `NJ-${1000 + newId}`;
+
+            const newConsumer = {
+                id: newId,
+                consumerNumber: consumerNo,
+                name: name,
+                mobileNumber: phone,
+                wardOrAddress: ward || "वार्ड क्र. 01",
+                monthlyFee: fee
+            };
+
+            consumers.push(newConsumer);
+
+            // Add pending bill for the current month for the newly created consumer
+            const today = new Date();
+            const y = today.getFullYear();
+            const m = today.getMonth();
+            const monthLabelsHindi = [
+                "जनवरी", "फरवरी", "मार्च", "अप्रैल", "मई", "जून", 
+                "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"
+            ];
+            const currentMonthKey = `${y}-${String(m + 1).padStart(2, '0')}`;
+            const currentMonthLabel = `${monthLabelsHindi[m]} ${y}`;
+
+            monthlyBills.push({
+                id: Date.now(),
+                beneficiaryId: newId,
+                monthKey: currentMonthKey,
+                monthLabel: currentMonthLabel,
+                amount: fee,
+                isPaid: false
+            });
+
+            saveToLocalStorage();
+            closeAddConsumerModal();
+            refreshUI();
+
+            // Reset inputs
+            document.getElementById('add-consumer-name').value = '';
+            document.getElementById('add-consumer-phone').value = '';
+            alert(`नया हितग्राही ${name} (उपभोक्ता: ${consumerNo}) सफलतापूर्वक जोड़ा गया!`);
+        }
+
+        // --- Open/Close Expense Admin Modal ---
+        function openAddExpenseModal() {
+            if (currentRole !== 'ADMIN') {
+                alert("वर्जित! केवल डिस्ट्रीब्यूटर (Admin) खर्च दर्ज कर सकते हैं।");
+                return;
+            }
+            document.getElementById('modal-add-expense').classList.remove('hidden');
+            document.getElementById('modal-add-expense').classList.add('flex');
+        }
+
+        function closeAddExpenseModal() {
+            document.getElementById('modal-add-expense').classList.add('hidden');
+            document.getElementById('modal-add-expense').classList.remove('flex');
+        }
+
+        function submitAddExpense() {
+            const catSelect = document.getElementById('add-expense-category');
+            const category = catSelect.value;
+            const categoryLabel = catSelect.options[catSelect.selectedIndex].text.split(" (")[0];
+            const title = document.getElementById('add-expense-title').value.trim();
+            const amount = parseFloat(document.getElementById('add-expense-amount').value);
+            const paidTo = document.getElementById('add-expense-paidto').value.trim();
+
+            if (!title || isNaN(amount) || amount <= 0) {
+                alert("कृपया सही खर्च का विवरण और वैध राशि दर्ज करें!");
+                return;
+            }
+
+            const newExpense = {
+                id: Date.now(),
+                category: category,
+                categoryLabel: categoryLabel,
+                title: title,
+                amount: amount,
+                expenseDate: Date.now(),
+                paidTo: paidTo || "संबंधित"
+            };
+
+            expenses.unshift(newExpense);
+            saveToLocalStorage();
+            closeAddExpenseModal();
+            refreshUI();
+
+            // Reset Inputs
+            document.getElementById('add-expense-title').value = '';
+            document.getElementById('add-expense-amount').value = '';
+            document.getElementById('add-expense-paidto').value = '';
+            alert("खर्च विवरण सफलतापूर्वक दर्ज किया गया!");
+        }
+
+        // --- Master UI Sync ---
+        function refreshUI() {
+            // Apply role restriction visuals
+            const adminBadge = document.getElementById('current-role-badge');
+            const addConsumerBtn = document.getElementById('add-consumer-btn');
+            const expensePanel = document.getElementById('expense-card-panel');
+            const testPanel = document.getElementById('billing-test-panel');
+
+            if (currentRole === 'ADMIN') {
+                adminBadge.innerText = "भूमिका: डिस्ट्रीब्यूटर (Admin)";
+                addConsumerBtn.style.display = 'flex';
+                expensePanel.style.display = 'block';
+                if (testPanel) testPanel.style.display = 'block';
+            } else {
+                adminBadge.innerText = "भूमिका: कलेक्टर/रिटेलर";
+                addConsumerBtn.style.display = 'none';
+                expensePanel.style.display = 'none'; // Collectors cannot view/manage expenses
+                if (testPanel) testPanel.style.display = 'none';
+            }
+
+            // Sync Auto-Billing card values
+            const systemDateStr = new Date().toLocaleDateString('hi-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+            const dateEl = document.getElementById('billing-current-date');
+            if (dateEl) dateEl.innerText = systemDateStr;
+
+            let latestMonthLabel = "कोई नहीं";
+            if (monthlyBills.length > 0) {
+                let maxYear = 2026;
+                let maxMonth = 4; // May
+                let latestBill = monthlyBills[0];
+                monthlyBills.forEach(b => {
+                    const parts = b.monthKey.split('-');
+                    const y = parseInt(parts[0]);
+                    const m = parseInt(parts[1]) - 1;
+                    if (y > maxYear || (y === maxYear && m > maxMonth)) {
+                        maxYear = y;
+                        maxMonth = m;
+                        latestBill = b;
+                    }
+                });
+                latestMonthLabel = latestBill.monthLabel;
+            }
+            const monthEl = document.getElementById('billing-latest-month');
+            if (monthEl) monthEl.innerText = latestMonthLabel;
+
+            refreshFinancialStats();
+            renderConsumers();
+            populateCollectionDropdown();
+            renderExpenses();
+        }
+
+        // Initialize App
+        window.onload = function() {
+            initializeData();
+        };
+    </script>
+</body>
+</html>
